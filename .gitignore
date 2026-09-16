@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 输出（录音、转录、笔记等用户数据，不应提交）
+output/
+*.wav
+*.m4a
+*.mp3
+!examples/**/*.wav
+
+# 模型缓存（如项目内缓存）
+models/
+.cache/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+._*
+
+# 日志
+*.log
+log.md

@@ -1,0 +1,40 @@
+# Lecture Copilot 配置
+# 所有功能完全本地运行，不调用任何云端 API
+#
+# 注意：命令行参数优先级高于本文件（如 --model 会覆盖 transcribe.model）
+
+# ── 转录配置 ──────────────────────────────────────────
+transcribe:
+  # mlx-whisper 模型仓库
+  #   large-v3-turbo: 速度/精度平衡（推荐，1.5GB）
+  #   large-v3:       精度最高，速度较慢（3GB）
+  model: "mlx-community/whisper-large-v3-turbo"
+  # 默认语言（zh / en / auto）
+  language: "zh"
+  # 分块秒数（决定准实时延迟上限，45 秒 ≈ 延迟 < 1 分钟）
+  chunk_seconds: 45
+  # 初始提示词：注入专业术语提升识别率（可选）
+  # 例："编码孔 闪烁体 光电倍增管 吸收截面 MLEM"
+  initial_prompt: ""
+
+# ── 笔记生成配置 ──────────────────────────────────────
+notes:
+  # 本地 LLM 模型（mlx-lm）
+  #   16GB 内存: Qwen3-8B-4bit（~4.5GB，约 26 字/秒）
+  #   24GB 内存: Qwen3-14B-4bit（~8GB，质量更高）
+  model: "mlx-community/Qwen3-8B-4bit"
+  # 转录分块字符数（map 阶段，越大越省调用但单次上下文越长）
+  chunk_size: 3500
+
+# ── 录音配置 ──────────────────────────────────────────
+audio:
+  sample_rate: 16000
+  channels: 1
+  # 输入设备（留空使用系统默认）
+  # 查看设备列表: python -c "import sounddevice; print(sounddevice.query_devices())"
+  device: ""
+
+# ── 输出配置 ──────────────────────────────────────────
+output:
+  # 输出根目录（相对项目根目录）
+  dir: "output"

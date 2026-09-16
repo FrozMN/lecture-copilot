@@ -1,0 +1,21 @@
+# Lecture Copilot 直接依赖
+# 安装: .venv/bin/pip install -r requirements.txt
+
+# 语音转录（Apple Silicon 原生加速）
+mlx-whisper>=0.4.0
+
+# 本地 LLM 推理
+mlx-lm>=0.20.0
+
+# 音频采集与处理
+sounddevice>=0.4.6
+numpy>=1.24
+
+# 课件 PDF 提取
+pypdf>=4.0
+
+# 静态 ffmpeg 二进制（无 Homebrew 环境的替代方案）
+imageio-ffmpeg>=0.4.9
+
+# 配置读取
+PyYAML>=6.0

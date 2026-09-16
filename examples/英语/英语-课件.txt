@@ -1,0 +1,46 @@
+英语语法 第1讲 定语从句
+============================
+
+一、基本概念
+- 定语从句（Attributive Clause）：用句子修饰名词或代词
+- 先行词（Antecedent）：被修饰的词
+- 位置：紧跟先行词
+- 例句：The man who is talking with my father is my uncle.
+
+二、关系代词（Relative Pronouns）
+| 引导词 | 先行词 | 从句中成分 |
+|--------|--------|------------|
+| who    | 人     | 主语 / 宾语 |
+| whom   | 人     | 宾语（正式） |
+| whose  | 人 / 物 | 定语（所属） |
+| which  | 物     | 主语 / 宾语 |
+| that   | 人 / 物 | 主语 / 宾语 |
+
+要点：
+- that 不能用于介词后
+- 作宾语时可省略（作主语不可省略）
+- whose = of whom / of which
+
+三、关系副词（Relative Adverbs）
+| 引导词 | 先行词 | 从句中成分 |
+|--------|--------|------------|
+| when   | 时间   | 时间状语 |
+| where  | 地点   | 地点状语 |
+| why    | reason | 原因状语 |
+
+例句：
+- I still remember the day when we first met.
+- This is the school where my father studied.
+- The reason why he was late is unknown.
+
+四、高考重点：关系代词 vs 关系副词
+判断方法：看从句缺什么成分
+- 缺主语 / 宾语 → 关系代词（who/which/that）
+- 成分完整，缺状语 → 关系副词（when/where/why）
+- 对比：
+  - the day (that/which) we spent together（spent 缺宾语）
+  - the day when we met（met 不缺宾语）
+
+五、作业
+- 练习册 P15-P16
+- 用定语从句造 10 个句子
