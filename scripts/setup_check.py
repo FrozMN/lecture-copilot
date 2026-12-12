@@ -76,9 +76,25 @@ def check_audio_devices():
         inputs = [d for d in devices if d["max_input_channels"] > 0]
         if inputs:
             default = sd.query_devices(kind="input")
-            print(f"{OK} 音频输入设备 {len(inputs)} 个，默认: {default['name']}")
+            print(f"{OK} 音频输入设备 {len(inputs)} 个，系统默认: {default['name']}")
+            for d in inputs[:8]:
+                print(f"    - {d['name']}（{d['max_input_channels']} 声道）")
         else:
             print(f"{FAIL} 未检测到输入设备")
+        # 设备名集中维护在 config.yaml，便于换机器/换麦克风
+        try:
+            from config_utils import load_config, resolve_device
+            audio = load_config().get("audio", {})
+            presets = audio.get("device_presets") or {}
+            configured = audio.get("device") or ""
+            resolved = resolve_device(configured)
+            print(f"{OK} config.audio.device = {configured or '(空 → 系统默认)'}"
+                  f"（解析为: {resolved or '系统默认设备'}）")
+            if presets:
+                pairs = ", ".join(f"{k}={v or '(未设置)'}" for k, v in presets.items())
+                print(f"    设备预设: {pairs}")
+        except Exception as e:
+            print(f"{WARN} 读取 config 设备配置失败: {e}")
     except Exception as e:
         print(f"{FAIL} 音频设备查询失败: {e}")
 

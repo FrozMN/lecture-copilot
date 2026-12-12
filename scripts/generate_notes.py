@@ -38,12 +38,16 @@ PROMPTS_DIR = PROJECT_ROOT / "prompts"
 # ── 输入解析 ──────────────────────────────────────────
 
 def read_transcript(path: Path) -> str:
-    """读取转录 Markdown，剥离 frontmatter 与分段标记，返回纯文本"""
+    """读取转录 Markdown，剥离 frontmatter、分段标记与质检标记，返回纯文本"""
     content = path.read_text(encoding="utf-8")
     # 剥离 frontmatter
     content = re.sub(r"^---\n.*?\n---\n", "", content, flags=re.DOTALL)
     # 剥离分段标题（### [HH:MM:SS] 段 N）
     content = re.sub(r"^### \[[\d:]+\] 段 \d+\s*$", "", content, flags=re.MULTILINE)
+    # 剥离质检标记（跳过段 / 幻觉过滤段的引用行）
+    content = re.sub(r"^> ⏭ 跳过：.*$", "", content, flags=re.MULTILINE)
+    content = re.sub(r"^> ⚠ 疑似幻觉已过滤：.*$", "", content, flags=re.MULTILINE)
+    content = re.sub(r"^> 原文：.*$", "", content, flags=re.MULTILINE)
     # 压缩连续空行
     content = re.sub(r"\n{3,}", "\n\n", content).strip()
     return content

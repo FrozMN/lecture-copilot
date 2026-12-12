@@ -1,107 +1,258 @@
 # Lecture Copilot
 
-测试中的基于 **mlx-whisper (large-v3-turbo)** + **mlx-lm (Qwen3)** 的**完全本地**课堂录音转录与笔记生成工具。
+[English](README.md) | [简体中文](README.zh.md)
 
-> 🔒 **隐私优先**：录音、转录、笔记生成全部在本机完成，不调用任何云端 API，音频与文本不出本机。
-> 🍎 **专为 Apple Silicon 优化**：基于 MLX 框架，M 系列芯片原生加速。
+A fully **local** lecture recording, transcription and note-generation toolkit built on **mlx-whisper (large-v3-turbo)** and **mlx-lm (Qwen3)**.
 
----
-
-## 功能
-
-### 🎙️ 录音 + 准实时转录
-
-- 麦克风录音，同步保存 WAV 音频文件
-- 每 45 秒（可配置）分段转录，延迟 < 1 分钟
-- 实时追加到 Markdown 转录文档
-
-### 📝 转录 + 课件 → 结构化笔记
-
-- 读取转录文档与课件（PDF / 文本 / Markdown）
-- 本地 Qwen3 分块提炼 → 合并生成结构化笔记
-- 输出纯 Markdown（可直接粘贴到任何笔记软件，或导出为指定格式）
+> 🔒 **Privacy first** — recording, transcription and note generation all run on your Mac. No cloud APIs, no audio or text leaves the machine.
+> 🍎 **Optimized for Apple Silicon** — native acceleration through the MLX framework.
 
 ---
 
-## 快速开始
+## Features
 
-### 1. 环境要求
+### 🎙️ Recording + near-real-time transcription
 
-- macOS 13.5+（Apple Silicon，M1 及以上）
+- Records from a microphone and saves the WAV audio alongside the transcript
+- Incremental transcription (45 s chunks by default, configurable); latency stays under one chunk
+- Appends to Markdown in real time
+- **Multi-layer anti-hallucination defence**: silent/noise-only chunks are skipped, hallucinated text is filtered, and language purity is enforced
+- **Optional dual-track recording**: separate "room" audio from system audio (video/slides), labelled `[现场]` / `[旁白]` in the transcript
+- **Device names live in `config.yaml`** — no hard-coded hardware names in the code; presets such as `builtin` / `wireless` can be selected with `--device`
+
+### 🧹 Transcript post-processing
+
+- `clean_transcript.py` — produces a cleaned transcript (`-转录-清洗版.md`): removes real-time cleaning markers, runs the additive cleaning pipeline again, and fixes the tail segment's audio range
+- `enhance_audio.py` — light enhancement for low-level recordings (high-pass + RMS normalization, no noise reduction)
+- `postprocess_transcribe.py` — enhances the recording and re-transcribes it, producing `-转录-增强版.md`
+- `transcribe_file.py` — batch transcription for audio/video files, including OBS multi-track recordings, with optional silence-based segmentation
+
+### 📝 Notes from transcript + slides
+
+- Reads the transcript and course materials (PDF / text / Markdown)
+- Local Qwen3 map-reduce summarization
+- Outputs plain Markdown, ready to paste into any note app
+
+---
+
+## Requirements
+
+- macOS 13.5+ on Apple Silicon (M1 or newer)
 - Python 3.10+
-- 内存：转录需 ~2GB；转录+笔记生成同时运行建议 16GB
-- 磁盘：模型缓存约 6GB
+- RAM: ~2 GB for transcription; 16 GB recommended when running transcription + note generation
+- Disk: ~6 GB for model cache
 
-### 2. 安装
+## Installation
 
 ```bash
-git clone <repo-url> lecture-copilot
+git clone https://github.com/FrozMN/lecture-copilot.git
 cd lecture-copilot
 
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-> 国内网络建议使用 HuggingFace 镜像下载模型：
+> If HuggingFace is slow or blocked, use a mirror:
 > ```bash
 > export HF_ENDPOINT=https://hf-mirror.com
 > ```
 
-### 3. 下载模型（首次）
+Download the models once:
 
 ```bash
 .venv/bin/python -c "
 from huggingface_hub import snapshot_download
-snapshot_download('mlx-community/whisper-large-v3-turbo')   # 1.5GB
-snapshot_download('mlx-community/Qwen3-8B-4bit')            # 4.5GB
+snapshot_download('mlx-community/whisper-large-v3-turbo')   # ~1.5 GB
+snapshot_download('mlx-community/Qwen3-8B-4bit')            # ~4.5 GB
 "
 ```
 
-### 4. 环境自检
+Run the environment self-check:
 
 ```bash
 .venv/bin/python scripts/setup_check.py
 ```
 
-### 5. 使用
+---
 
-**功能 1：录音 + 转录**（Ctrl+C 结束，最后一段自动转录）
+## Quick start (recommended)
+
+`run.sh` reads `config.yaml`, sets the microphone input volume, then starts recording + transcription:
 
 ```bash
-.venv/bin/python scripts/record_and_transcribe.py --name "课程名-第1讲"
+./run.sh --name "Course-Lecture1" --chunk 480 --duration 2400
 ```
 
-**功能 2：生成笔记**（录音结束后）
+- `--chunk 480` — 8-minute chunks (better context than 45 s; recommended for recorded lectures)
+- `--duration 2400` — stop automatically after 40 minutes
+- `--device builtin` / `--device wireless` — pick a device preset from `config.yaml`
+- `Ctrl+C` stops early; the final chunk is transcribed automatically
+
+### Manual steps
 
 ```bash
+# Record + transcribe
+.venv/bin/python scripts/record_and_transcribe.py --name "Course-Lecture1"
+
+# Generate notes (after the lecture)
 .venv/bin/python scripts/generate_notes.py \
-    --transcript "output/课程名-第1讲/课程名-第1讲-转录.md" \
-    --slides "~/课件/第1讲.pdf" \
-    --course "课程名"
+    --transcript "output/Course-Lecture1/Course-Lecture1-转录.md" \
+    --slides "~/slides/lecture1.pdf" \
+    --course "Course"
+```
+
+### Clean / enhance / re-transcribe
+
+```bash
+# Cleaned version of the real-time transcript
+.venv/bin/python scripts/clean_transcript.py --session "Course-Lecture1"
+
+# Enhance a low-level recording
+.venv/bin/python scripts/enhance_audio.py in.wav -o out.wav
+
+# Enhance + re-transcribe (recommended for quiet/far-field audio)
+.venv/bin/python scripts/postprocess_transcribe.py \
+    --session "Course-Lecture1" --prompt "keyword1 keyword2"
+```
+
+### Optional: dual-track recording (room / system audio)
+
+If the lecture plays videos or audio, record two tracks:
+
+**Option A — real-time dual track (BlackHole)**
+
+1. Install [BlackHole](https://existential.audio/blackhole/) (`brew install blackhole-2ch`)
+2. Create a **Multi-Output Device** in Audio MIDI Setup (speakers + BlackHole 2ch) and select it as system output
+3. Start dual-track recording:
+
+```bash
+.venv/bin/python scripts/record_and_transcribe.py --name "Course-Lecture1" --system-audio
+```
+
+Output: `Course-Lecture1-现场.wav` + `Course-Lecture1-旁白.wav`; each segment is labelled `[现场]` / `[旁白]`.
+
+**Option B — record with OBS, transcribe later**
+
+1. In OBS: output format **mkv**; assign microphone and desktop audio to different tracks
+2. After class:
+
+```bash
+.venv/bin/python scripts/transcribe_file.py recording.mkv \
+    --session "Course-Lecture1" --labels "room,system"
+```
+
+> 💡 On macOS 13+, OBS can capture system audio with ScreenCaptureKit, no virtual audio driver needed.
+> For mixed-language content add `--language auto`.
+
+### Optional: batch file transcription
+
+```bash
+.venv/bin/python scripts/transcribe_file.py lecture.mp3 --session "Lecture"
 ```
 
 ---
 
-## 示例课程
+## Configuration
 
-`examples/` 目录包含三个模拟课程 demo（输入数据 + 生成的笔记），可直接查看效果或用作测试：
+All settings live in [`config.yaml`](config.yaml). Device names and similar environment details are centralised there — the code contains no machine-specific names.
 
-| 课程 | 内容 | 特点 |
-|------|------|------|
-| [物理](examples/物理/) | 牛顿运动定律 | 物理概念 + 行内公式 |
-| [数学](examples/数学/) | 数列与函数极限 | ε-N 语言 + 块级 LaTeX 公式 |
-| [英语](examples/英语/) | 定语从句语法 | 中英混合 + 语法表格（无公式） |
+```yaml
+transcribe:
+  model: "mlx-community/whisper-large-v3-turbo"
+  language: "zh"                    # zh / en / auto
+  chunk_seconds: 45                 # latency bound for real-time mode
+  initial_prompt: ""                # domain terms to improve recognition
+  silence_rms_threshold: 0.0005     # layer 1: RMS gate
+  flat_noise_cv_threshold: 0.1      # layer 2: steady-noise gate
+  cv_min_rms: 0.0005
+  no_speech_threshold: 0.7          # layer 3: Whisper no-speech threshold
+  hallucination_silence_threshold: 2.0
+  hallucination_filter: true        # layer 4: text filtering
 
-每个 demo 包含：
+audio:
+  sample_rate: 16000
+  channels: 1
+  device: ""                        # "" = system default; or a preset key / device name
+  device_presets:
+    builtin: "Your built-in mic name"
+    wireless: "Your wireless mic receiver name"
+    system_audio: "BlackHole 2ch"
+  input_volume: 100                 # set automatically by run.sh (macOS)
+
+notes:
+  model: "mlx-community/Qwen3-8B-4bit"
+  chunk_size: 3500
+
+output:
+  dir: "output"
+```
+
+List your device names:
+
+```bash
+.venv/bin/python -c "import sounddevice; print(sounddevice.query_devices())"
+```
+
+### Anti-hallucination layers
+
+Whisper hallucinates on silence/noise (e.g. "please like and subscribe"). This project filters it in layers:
+
+| Layer | Mechanism | What it blocks |
+|-------|-----------|----------------|
+| 1 | RMS energy gate | pure silence / very low noise |
+| 2 | Energy coefficient of variation (CV) | steady noise (fans, hum) |
+| 3 | Whisper parameters (`condition_on_previous_text=False`, …) | hallucination generation and propagation |
+| 4 | Hallucination phrase coverage + repetition detection | text that slips through |
+| 5 | Language-purity filter | non-target-language fragments from low-SNR hallucinations |
+
+Blocked segments stay in the document as markers, e.g. `> ⏭ 跳过：静音`, so the timeline remains traceable. Use `--no-hallucination-filter` to disable layer 4.
+
+### Model selection
+
+| Memory | Transcription | Notes |
+|--------|---------------|-------|
+| 16 GB | large-v3-turbo | Qwen3-8B-4bit |
+| 24 GB | large-v3-turbo | Qwen3-8B-4bit or 14B-4bit |
+| 32 GB+ | large-v3 | Qwen3-14B-4bit |
+
+---
+
+## Output
 
 ```
-<课程>/
-├── <课程>-转录.md    # 模拟转录（格式同工具输出）
-├── <课程>-课件.txt    # 模拟课件
-└── <课程>-笔记.md    # 工具生成的笔记
+output/<session>/
+├── <session>.wav                 # raw audio
+├── <session>-转录.md             # raw real-time transcript
+├── <session>-转录-清洗版.md      # cleaned transcript (recommended)
+└── <session>-转录-增强版.md      # optional: after enhancement + re-transcription
 ```
 
-**复现测试**：
+Transcript format:
+
+```markdown
+# 课堂转录 — 2026-09-16 10:00
+
+> 模型：mlx-community/whisper-large-v3-turbo · 准实时转录（分块处理）
+> 音频文件：`lecture1.wav`
+
+---
+
+### [10:00:10] 段 1 [音频 00:00:00-00:08:00]
+
+同学们好，从今天开始我们进入……
+```
+
+## Examples
+
+`examples/` contains three demo courses (input transcript + slides, generated notes):
+
+| Course | Content | Highlights |
+|--------|---------|------------|
+| [Physics](examples/物理/) | Newton's laws | concepts + inline formulas |
+| [Math](examples/数学/) | Sequences and limits | ε-N definition + block LaTeX |
+| [English](examples/英语/) | Relative clauses | mixed Chinese/English + tables |
+
+Reproduce a demo:
 
 ```bash
 .venv/bin/python scripts/generate_notes.py \
@@ -112,166 +263,85 @@ snapshot_download('mlx-community/Qwen3-8B-4bit')            # 4.5GB
 
 ---
 
-## 示例输出
-
-完整示例见 [examples/数学/](examples/数学/)（输入：转录 + 课件；输出：笔记）。
-
-转录文档格式：
-
-```markdown
-# 课堂转录 — 2026-09-16 10:00
-
-> 模型：mlx-community/whisper-large-v3-turbo · 准实时转录（分块处理）
-> 音频文件：数学.wav
-
----
-
-### [10:00:10] 段 1
-
-同学们好，从今天开始我们进入数学最基础也是最重要的概念：极限。整个微积分都建立在极限的基础上……
-
-### [10:01:20] 段 2
-
-但是"越来越接近"这个说法不够严格……所以我们需要引入严格的定义，就是我们常说的 epsilon-N 语言……
-```
-
-生成的笔记（节选）：
-
-```markdown
-# 数学 课堂笔记
-
-> 日期：2026-09-16 · 转录：`数学-转录.md` · 课件：`数学-课件.txt`
-
----
-
-## 一句话总结
-
-本次课程围绕数学中"函数的极限"展开，重点讲解了数列极限、函数极限的定义、重要极限及其应用。
-
-## 核心概念
-
-- **极限**：数学中最基础的概念，导数、积分、级数均建立在极限基础上。
-- **数列极限**：若通项无限趋近于某个值，则称该数列收敛于该值。
-- **epsilon-N 语言**：严格定义极限的方式——对任意 ε > 0，存在 N，使 n > N 时 |a_n - L| < ε。
-
-## 重点内容
-
-### 一、数列的极限
-
-$$ \lim_{n \to \infty} a_n = A $$
-
-...
-```
-
-> 数学类课程自动保留 LaTeX 公式；语言类课程（如 [英语](examples/英语/)）则以表格/列表呈现规则，不输出公式小节。
-
----
-
-## 配置
-
-编辑 `config.yaml`：
-
-```yaml
-transcribe:
-  model: "mlx-community/whisper-large-v3-turbo"
-  language: "zh"          # zh / en / auto
-  chunk_seconds: 45       # 分块时长 = 延迟上限
-  initial_prompt: ""      # 专业术语注入（提升识别率）
-
-notes:
-  model: "mlx-community/Qwen3-8B-4bit"
-  chunk_size: 3500        # 转录分块字符数
-```
-
-### 模型选择建议
-
-| 本机内存 | 转录模型 | 笔记模型 |
-|----------|----------|----------|
-| 16GB | large-v3-turbo | Qwen3-8B-4bit |
-| 24GB | large-v3-turbo | Qwen3-8B-4bit 或 14B-4bit |
-| 32GB+ | large-v3 | Qwen3-14B-4bit |
-
----
-
-## 性能（M4 24GB 实测）
-
-| 环节 | 性能 |
-|------|------|
-| 转录（large-v3-turbo） | ~3× 实时（10s 音频 3s 完成） |
-| 笔记生成（Qwen3-8B-4bit） | ~26 字/秒 |
-| 一节 45 分钟课程 | 转录 ~15 分钟 + 笔记生成 ~3-5 分钟 |
-
----
-
-## 常见问题
-
-<details>
-<summary><b>录音没有声音 / 报权限错误？</b></summary>
-
-macOS 需要在「系统设置 → 隐私与安全性 → 麦克风」中授权你使用的终端 App。首次运行时通常会弹出请求。
-
-</details>
-
-<details>
-<summary><b>没有安装 Homebrew/ffmpeg？</b></summary>
-
-不需要。本项目通过 `imageio-ffmpeg` 提供静态 ffmpeg 二进制，且 WAV 文件用 Python 标准库直读，全流程无系统级依赖。
-
-</details>
-
-<details>
-<summary><b>模型下载太慢？</b></summary>
-
-使用镜像：`export HF_ENDPOINT=https://hf-mirror.com` 后重新下载。
-
-</details>
-
-<details>
-<summary><b>转录识别专业术语不准？</b></summary>
-
-用 `--prompt` 注入术语表：
-```bash
-.venv/bin/python scripts/record_and_transcribe.py --name "数学" \
-  --prompt "极限 数列 函数 epsilon-N语言"
-```
-
-</details>
-
-<details>
-<summary><b>想用更高精度的模型？</b></summary>
-
-转录：`--model mlx-community/whisper-large-v3`（精度最高，速度较慢）
-笔记：修改 `config.yaml` 中 `notes.model` 为 `mlx-community/Qwen3-14B-4bit`（需 ≥24GB 内存）
-
-</details>
-
----
-
-## 项目结构
+## Project structure
 
 ```
 lecture-copilot/
-├── config.yaml                    # 配置
-├── requirements.txt               # 依赖
+├── run.sh                          # one-click: set input volume + start recording
+├── config.yaml                     # all settings (models, devices, thresholds)
+├── requirements.txt
 ├── scripts/
-│   ├── record_and_transcribe.py   # 功能1：录音+准实时转录
-│   ├── generate_notes.py          # 功能2：本地生成笔记
-│   ├── audio_utils.py             # 音频工具（ffmpeg 注入、WAV 直读）
-│   ├── config_utils.py            # 配置加载
-│   └── setup_check.py             # 环境自检
-├── prompts/
-│   └── notes_prompt.md            # Prompt 设计与定制参考
-├── examples/                      # 示例课程（三个 demo）
-│   ├── 物理/
-│   ├── 数学/
-│   └── 英语/
-├── docs/
-│   └── SETUP.md                   # 环境配置详解
-└── output/                        # 输出（gitignore）
+│   ├── record_and_transcribe.py    # recording + near-real-time transcription
+│   ├── generate_notes.py           # local note generation
+│   ├── transcribe_file.py          # batch/file transcription (OBS multi-track)
+│   ├── clean_transcript.py         # cleaned transcript post-processing
+│   ├── enhance_audio.py            # high-pass + RMS normalization
+│   ├── postprocess_transcribe.py   # enhance + re-transcribe
+│   ├── pause_segment.py            # silence-based segmentation (library)
+│   ├── quality.py                  # audio checks + hallucination filtering
+│   ├── audio_utils.py              # ffmpeg injection, WAV helpers
+│   ├── config_utils.py             # config loading + device resolution
+│   └── setup_check.py              # environment self-check
+├── prompts/notes_prompt.md         # prompt design reference
+├── examples/                       # demo courses
+├── docs/SETUP.md                   # Chinese setup guide
+└── output/                         # generated data (gitignored)
 ```
+
+## Troubleshooting
+
+<details>
+<summary><b>No audio / permission error</b></summary>
+
+macOS requires microphone permission for your terminal app: System Settings → Privacy & Security → Microphone. You will be prompted on first run.
+
+</details>
+
+<details>
+<summary><b>No Homebrew/ffmpeg?</b></summary>
+
+Not required. `imageio-ffmpeg` provides a static ffmpeg binary, and WAV files are read with the Python standard library.
+
+</details>
+
+<details>
+<summary><b>Model download is slow</b></summary>
+
+```bash
+export HF_ENDPOINT=https://hf-mirror.com
+```
+
+Then download again. `run.sh` sets this and an offline mode automatically when the model is already cached.
+
+</details>
+
+<details>
+<summary><b>Transcript quality is poor / many typos</b></summary>
+
+Check the recorded level first (RMS and SNR are printed per segment in the log). Low-level or far-field audio is the main cause. Options:
+
+1. Raise the input volume (config `audio.input_volume`, applied by `run.sh`)
+2. Move the microphone closer to the speaker
+3. Run `enhance_audio.py` / `postprocess_transcribe.py` before reading the transcript
+4. Use `--device builtin` vs `--device wireless` and compare
+
+</details>
+
+<details>
+<summary><b>Hallucinated phrases such as "please like and subscribe"</b></summary>
+
+That is Whisper hallucinating on silence/noise. The built-in layers usually remove it. To be more aggressive, raise `silence_rms_threshold` in `config.yaml`; blocked segments are marked in the transcript.
+
+</details>
 
 ---
 
-## 许可
+## License
 
 [MIT](LICENSE)
+
+## Acknowledgements
+
+- [mlx-whisper](https://github.com/ml-explore/mlx-examples) / [mlx-lm](https://github.com/ml-explore/mlx-lm) — local inference on Apple Silicon
+- [Whisper](https://github.com/openai/whisper) — transcription model
+- [Qwen](https://github.com/QwenLM/Qwen) — local note-generation model

@@ -10,6 +10,8 @@ mlx-lm>=0.20.0
 # 音频采集与处理
 sounddevice>=0.4.6
 numpy>=1.24
+# 后处理高通滤波（enhance_audio.py / postprocess_transcribe.py）
+scipy>=1.10
 
 # 课件 PDF 提取
 pypdf>=4.0
